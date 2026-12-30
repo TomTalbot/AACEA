@@ -8,6 +8,7 @@ import pandas as pd
 
 CLIP_DIR = Path(r"C:\Medal\Clips\Rocket League") # clip directory
 SESSION_GAP_MIN = 15 # keeps track of how long betweeen a clip is considered as a break in session
+CLIP_MAX_DURATION = 60 # max duration of short clip in seconds
 
 def probe(path): 
     out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", # runs ffprobe to get details for a given clip 
@@ -23,7 +24,8 @@ for p in sorted(CLIP_DIR.glob("*.mp4")):
     m = re.search(r"(\d{14})", p.stem) # search by year,month,day,hour,minute,second then millisecond
     ts = datetime.strptime(m.group(1), "%Y%m%d%H%M%S") if m else None
     w, h, fps, dur = probe(p)
-    rows.append(dict(path=str(p), recorded_at=ts, width = w, height = h, fps = fps, duration_s = dur))
+    recording_type = "clip" if dur <= CLIP_MAX_DURATION else "session"
+    rows.append(dict(path=str(p), recorded_at=ts, width = w, height = h, fps = fps, duration_s = dur, recording_type = recording_type))
 
 df = pd.DataFrame(rows).sort_values("recorded_at").reset_index(drop = True) #puts clips in time order
 gap = df["recorded_at"].diff() > pd.Timedelta(minutes=SESSION_GAP_MIN)
@@ -35,3 +37,4 @@ df.to_csv("data/inventory.csv", index=False)
 print(len(df), "clips,", round(df["duration_s"].sum() / 3600, 1), "hours,",
       df["session_id"].nunique(), "sessions")
 print(df[["width", "height", "fps"]].value_counts())
+print (df["recording_type"].value_counts())
